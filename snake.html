@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>لعبة الثعبان</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -11,25 +12,30 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
+      min-height: 100dvh;
       font-family: Arial, sans-serif;
       color: #eee;
+      touch-action: none;
+      user-select: none;
     }
-    h1 { margin-bottom: 10px; color: #00ff88; font-size: 2rem; }
-    #score { font-size: 1.2rem; margin-bottom: 10px; }
+    h1 { margin-bottom: 8px; color: #00ff88; font-size: 1.6rem; }
+    #score { font-size: 1.1rem; margin-bottom: 8px; }
     canvas {
       border: 3px solid #00ff88;
       border-radius: 4px;
       background: #0f3460;
+      max-width: 95vw;
+      max-height: 60dvh;
     }
     #msg {
-      margin-top: 14px;
-      font-size: 1rem;
+      margin-top: 12px;
+      font-size: 0.95rem;
       color: #aaa;
+      text-align: center;
     }
     #restart {
       display: none;
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 10px 28px;
       font-size: 1rem;
       background: #00ff88;
@@ -39,15 +45,51 @@
       cursor: pointer;
       font-weight: bold;
     }
-    #restart:hover { background: #00cc66; }
+    /* D-pad for mobile */
+    #dpad {
+      display: none;
+      margin-top: 18px;
+      display: grid;
+      grid-template-areas:
+        ". up ."
+        "left . right"
+        ". down .";
+      gap: 6px;
+    }
+    .btn {
+      width: 62px;
+      height: 62px;
+      background: rgba(0,255,136,0.15);
+      border: 2px solid #00ff88;
+      border-radius: 10px;
+      font-size: 1.6rem;
+      color: #00ff88;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { background: rgba(0,255,136,0.35); }
+    #btn-up    { grid-area: up; }
+    #btn-down  { grid-area: down; }
+    #btn-left  { grid-area: left; }
+    #btn-right { grid-area: right; }
   </style>
 </head>
 <body>
   <h1>🐍 لعبة الثعبان</h1>
   <div id="score">النقاط: 0</div>
-  <canvas id="c" width="400" height="400"></canvas>
-  <div id="msg">اضغط أي سهم للبدء</div>
+  <canvas id="c"></canvas>
+  <div id="msg">المس الشاشة أو اضغط سهم للبدء</div>
   <button id="restart" onclick="init()">إعادة اللعب</button>
+
+  <div id="dpad">
+    <button class="btn" id="btn-up">▲</button>
+    <button class="btn" id="btn-left">◄</button>
+    <button class="btn" id="btn-right">►</button>
+    <button class="btn" id="btn-down">▼</button>
+  </div>
 
   <script>
     const canvas = document.getElementById('c');
@@ -57,8 +99,10 @@
     const restartBtn = document.getElementById('restart');
 
     const CELL = 20;
-    const COLS = canvas.width / CELL;
-    const ROWS = canvas.height / CELL;
+    const COLS = 20;
+    const ROWS = 20;
+    canvas.width  = COLS * CELL;
+    canvas.height = ROWS * CELL;
 
     let snake, dir, nextDir, food, score, running, started, loop;
 
@@ -70,7 +114,7 @@
       running = true;
       started = false;
       scoreEl.textContent = 'النقاط: 0';
-      msgEl.textContent = 'اضغط أي سهم للبدء';
+      msgEl.textContent = 'المس الشاشة أو اضغط سهم للبدء';
       restartBtn.style.display = 'none';
       placeFood();
       clearInterval(loop);
@@ -84,6 +128,16 @@
           y: Math.floor(Math.random() * ROWS)
         };
       } while (snake.some(s => s.x === food.x && s.y === food.y));
+    }
+
+    function applyDir(d) {
+      if (!d) return;
+      if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+      if (!started && running) {
+        started = true;
+        msgEl.textContent = '';
+        loop = setInterval(step, 130);
+      }
     }
 
     function step() {
@@ -112,19 +166,16 @@
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Grid dots
       ctx.fillStyle = 'rgba(255,255,255,0.05)';
       for (let x = 0; x < COLS; x++)
         for (let y = 0; y < ROWS; y++)
           ctx.fillRect(x * CELL + CELL / 2 - 1, y * CELL + CELL / 2 - 1, 2, 2);
 
-      // Food
       ctx.fillStyle = '#ff4757';
       ctx.beginPath();
       ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL / 2 - 2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Snake
       snake.forEach((seg, i) => {
         const ratio = 1 - i / snake.length;
         ctx.fillStyle = `hsl(${150 - i * 3}, 100%, ${40 + ratio * 20}%)`;
@@ -134,7 +185,6 @@
         ctx.fill();
       });
 
-      // Eyes on head
       const hx = snake[0].x * CELL;
       const hy = snake[0].y * CELL;
       ctx.fillStyle = '#fff';
@@ -156,6 +206,7 @@
       restartBtn.style.display = 'inline-block';
     }
 
+    // Keyboard
     document.addEventListener('keydown', e => {
       const keys = {
         ArrowUp:    { x: 0,  y: -1 },
@@ -166,14 +217,43 @@
       const d = keys[e.key];
       if (!d) return;
       e.preventDefault();
+      applyDir(d);
+    });
 
-      if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+    // Swipe
+    let tx0, ty0;
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      tx0 = e.touches[0].clientX;
+      ty0 = e.touches[0].clientY;
+    }, { passive: false });
 
-      if (!started && running) {
-        started = true;
-        msgEl.textContent = '';
-        loop = setInterval(step, 130);
-      }
+    canvas.addEventListener('touchend', e => {
+      e.preventDefault();
+      const dx = e.changedTouches[0].clientX - tx0;
+      const dy = e.changedTouches[0].clientY - ty0;
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      let d;
+      if (Math.abs(dx) > Math.abs(dy))
+        d = dx > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 };
+      else
+        d = dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
+      applyDir(d);
+    }, { passive: false });
+
+    // D-pad buttons
+    const dpadMap = {
+      'btn-up':    { x: 0,  y: -1 },
+      'btn-down':  { x: 0,  y:  1 },
+      'btn-left':  { x: -1, y:  0 },
+      'btn-right': { x: 1,  y:  0 },
+    };
+    Object.entries(dpadMap).forEach(([id, d]) => {
+      document.getElementById(id).addEventListener('touchstart', e => {
+        e.preventDefault();
+        applyDir(d);
+      }, { passive: false });
+      document.getElementById(id).addEventListener('click', () => applyDir(d));
     });
 
     init();
